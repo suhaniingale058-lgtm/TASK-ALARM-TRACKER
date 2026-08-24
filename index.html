@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="mr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline Daily Task & Alarm Tracker ⏰</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 550px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            color: #2c3e50;
+            text-align: center;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input,
+        button {
+            padding: 12px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        button {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background-color: #218838;
+        }
+
+        .task-list {
+            list-style: none;
+            padding: 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .task-item {
+            background: #e9ecef;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .task-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .task-time {
+            font-size: 13px;
+            color: #007bff;
+            font-weight: bold;
+            margin-top: 3px;
+        }
+
+        .delete-btn {
+            background-color: #dc3545;
+            padding: 6px 10px;
+            font-size: 14px;
+        }
+
+        .delete-btn:hover {
+            background-color: #c82333;
+        }
+
+        .alarm-banner {
+            background: #fff3cd;
+            color: #856404;
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+            margin-bottom: 15px;
+            display: none;
+            font-weight: bold;
+            border: 1px solid #ffeeba;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>Offline Schedule & Alarm ⏰</h2>
+
+        <div class="alarm-banner" id="alarmBanner">🔔 ALARM!</div>
+
+        <div class="input-group">
+            <input type="text" id="taskName" placeholder="Task ka ahe? (e.g., C Programming)">
+            <input type="time" id="taskTime">
+            <button onclick="addTask()">Task Add Kara</button>
+        </div>
+
+        <h3>Divasatle Sarva Tasks:</h3>
+        <ul class="task-list" id="taskList">
+            <!-- Tasks ithe dishtil -->
+        </ul>
+    </div>
+
+    <script>
+        // LocalStorage madhun tasks load karne
+        let tasks = JSON.parse(localStorage.getItem('myTasks')) || [];
+
+        function addTask() {
+            const name = document.getElementById("taskName").value.trim();
+            const time = document.getElementById("taskTime").value;
+
+            if (name === "" || time === "") {
+                alert("Krupay task name ani time donhi taka!");
+                return;
+            }
+
+            const newTask = { name, time, id: Date.now() };
+            tasks.push(newTask);
+
+            saveAndRender();
+
+            document.getElementById("taskName").value = "";
+            document.getElementById("taskTime").value = "";
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(task => task.id !== id);
+            saveAndRender();
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('myTasks', JSON.stringify(tasks));
+            renderTasks();
+        }
+
+        function renderTasks() {
+            const list = document.getElementById("taskList");
+            list.innerHTML = "";
+
+            if (tasks.length === 0) {
+                list.innerHTML = "<p style='text-align:center; color:#888;'>Ajhi kontihi task add keli nahi.</p>";
+                return;
+            }
+
+            tasks.sort((a, b) => a.time.localeCompare(b.time));
+
+            tasks.forEach(task => {
+                list.innerHTML += `
+                    <li class="task-item">
+                        <div class="task-info">
+                            <span><b>${task.name}</b></span>
+                            <span class="task-time">⏰ ${task.time}</span>
+                        </div>
+                        <button class="delete-btn" onclick="deleteTask(${task.id})">Delete</button>
+                    </li>
+                `;
+            });
+        }
+
+        // 🔊 OFFLINE BEEP ALARM GENERATOR (Internet chi garaj nahi)
+        function playBeepAlarm() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        const oscillator = audioCtx.createOscillator();
+                        const gainNode = audioCtx.createGain();
+
+                        oscillator.type = 'sine';
+                        oscillator.frequency.value = 800;
+
+                        oscillator.connect(gainNode);
+                        gainNode.connect(audioCtx.destination);
+
+                        oscillator.start();
+                        gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
+                        oscillator.stop(audioCtx.currentTime + 0.5);
+                    }, i * 600);
+                }
+            } catch (e) {
+                console.log("Audio context error:", e);
+            }
+        }
+
+        // Pratyek second la vela check karne
+        setInterval(() => {
+            if (tasks.length === 0) return;
+
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const currentTime = `${hours}:${minutes}`;
+
+            tasks.forEach(task => {
+                if (task.time === currentTime) {
+                    const banner = document.getElementById("alarmBanner");
+                    banner.style.display = "block";
+                    banner.innerHTML = `🔔 ALARM: "${task.name}" chi vel zali ahe!`;
+
+                    playBeepAlarm();
+                }
+            });
+        }, 1000);
+
+        renderTasks();
+    </script>
+
+</body>
+
+</html>
